@@ -117,6 +117,7 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
 .fc .r b { font-weight: 500; white-space: nowrap; }
 .fc .r small { display: block; font-size: .72rem; color: #5b6470; }
 .fc .r small.ok { color: #1c7a3d; }
+.fc .r small.falta { color: #c62828; font-weight: 700; }
 .fc .r.t { font-weight: 600; border-bottom: none; }
 .fc .r.t b { font-weight: 600; }
 </style>
@@ -723,7 +724,7 @@ dash.draw('cartoes-festa', function (el) {
     box.appendChild(novo('div', 'd', f.data.slice(8, 10) + '/' + f.data.slice(5, 7) + ' · previsão, até a BG pagar'));
     const linha = function (nome, valor, nota, cls) {
       const r = novo('div', 'r' + (cls ? ' ' + cls : '')), e = novo('span', '', nome);
-      if (nota) e.appendChild(novo('small', nota === 'pago' ? 'ok' : '', nota));
+      if (nota) e.appendChild(novo('small', nota === 'pago' ? 'ok' : nota === 'falta pagar' ? 'falta' : '', nota));
       r.appendChild(e); r.appendChild(novo('b', '', C2L.brl(valor))); box.appendChild(r);
     };
     linha('Recebe da BG', f.valor_liquido, '', 't');
