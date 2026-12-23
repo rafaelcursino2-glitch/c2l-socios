@@ -196,6 +196,96 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
           </table>
         </div>
         <p class="c2l-muted">Entradas no extrato ainda sem festa: <b data-draw="k-indef" data-source="resumo" data-field="entradas_a_definir" data-row="0">—</b>. Diga a que festa pertencem e o saldo cai.</p>
+        <div id="conta" data-draw="conta-socios" data-source="a_receber"></div>
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+
+<script>
+/* Mini "dash": faz o papel do painel do Claude numa página comum. Só lê; não escreve nada em lugar nenhum. */
+window.dash=(function(){
+  const L={},C={},draws={},onD=[],cache={}; let raw=null;
+  function data(id){
+    if(raw===null) return {status:'loading',data:[]};
+    if(cache[id]) return cache[id];
+    let out;
+    try{
+      let r;
+      if(L[id]){ r=L[id].fn({answer:raw}); if(r&&!Array.isArray(r)&&r.rows) r=r.rows; }
+      else if(C[id]){ r=C[id].fn(...C[id].inputs.map(function(i){return data(i).data;})); }
+      else return {status:'missing',data:[]};
+      out={status:'ok',data:r};
+    }catch(e){ console.error(id,e); out={status:'error',data:[],message:String(e)}; }
+    return cache[id]=out;
+  }
+  function runDraw(n){ const f=draws[n]; if(!f) return; document.querySelectorAll('[data-draw="'+n+'"]').forEach(function(el){ try{ f(el); }catch(e){ console.error(n,e); } }); }
+  function runAll(){ Object.keys(draws).forEach(runDraw); onD.forEach(function(f){ try{ f(); }catch(e){ console.error(e); } }); }
+  return {
+    loader:function(id,o){L[id]=o;}, calc:function(id,o){C[id]=o;},
+    draw:function(n,f){ if(typeof f==='function') draws[n]=f; else runDraw(n); },
+    onData:function(f){ onD.push(f); },
+    data:data, params:function(){return {};}, setParams:function(){}, setLink:function(){}, resetParams:function(){},
+    colors:['#1f4c8a','#e8892b','#8c97a8','#2f63a8'],
+    _set:function(x){ raw=x; Object.keys(cache).forEach(function(k){delete cache[k];}); runAll(); }
+  };
+})();
+</script>
+<script>
+dash.draw('conta-socios', function (el) {
+  const R = dash.data('a_receber'), F = dash.data('festas'), C = dash.data('custos'), A = dash.data('aportes'), AR = dash.data('aporte_resumo');
+  el.textContent = '';
+  if ([R, F, C, A, AR].some(function (d) { return d.status !== 'ok' || !d.data; })) return;
+  const novo = function (tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+  const quadros = function (itens) {
+    const g = novo('div', 'c2l-tiles'); g.style.marginBottom = '10px';
+    itens.forEach(function (i) {
+      const t = novo('div', 'c2l-tile'); t.appendChild(novo('span', 'c2l-muted', i[0]));
+      const v = novo('span', 'c2l-big', C2L.brl(i[1])); if (i[2]) v.style.color = i[2];
+      t.appendChild(v); g.appendChild(t);
+    });
+    el.appendChild(g);
+  };
+  const soma = function (l, k) { return l.reduce(function (s, x) { return s + Number(x[k] || 0); }, 0); };
+  quadros([['Falta receber', soma(R.data, 'saldo')], ['Já recebido', soma(R.data, 'recebido'), '#1c7a3d']]);
+  quadros([['Aportes já feitos', AR.data[0].aportado, '#1c7a3d'], ['Aportes que faltam', AR.data[0].falta, '#c62828']]);
+
+  const socios = ['Rafael', 'Luciano', 'Lucas'];
+  const conta = { Rafael: { aporte: 0, lucro: 0 }, Luciano: { aporte: 0, lucro: 0 }, Lucas: { aporte: 0, lucro: 0 } };
+  let chico = 0, contas = 0;
+  R.data.forEach(function (r) {
+    const f = F.data.find(function (x) { return x.festa === r.festa; });
+    if (!f || !(r.saldo > 0) || !f.valor_liquido) return;
+    const parte = r.saldo / f.valor_liquido;
+    let total = 0, doChico = 0, aportado = 0;
+    C.data.filter(function (c) { return c.festa === f.festa; }).forEach(function (c) {
+      total += Number(c.valor);
+      if (String(c.categoria).indexOf('Chico') >= 0 && String(c.descricao).indexOf('Chico 10%') === 0) doChico += Number(c.valor);
+    });
+    A.data.filter(function (a) { return a.festa === f.festa && conta[a.socio]; }).forEach(function (a) {
+      aportado += Number(a.valor); conta[a.socio].aporte += Number(a.valor) * parte;
+    });
+    socios.forEach(function (s) { conta[s].lucro += (f.valor_liquido - total) / 3 * parte; });
+    chico += doChico * parte;
+    contas += (total - doChico - aportado) * parte;
+  });
+
+  const box = novo('div', 'fc');
+  box.appendChild(novo('div', 'h', 'Do que falta receber, é de:'));
+  const linha = function (nome, valor, nota) {
+    const r = novo('div', 'r'), e = novo('span', '', nome);
+    if (nota) e.appendChild(novo('small', '', nota));
+    r.appendChild(e); r.appendChild(novo('b', '', C2L.brl(Math.round(valor * 100) / 100))); box.appendChild(r);
+  };
+  socios.forEach(function (s) {
+    const c = conta[s];
+    linha(s, c.aporte + c.lucro, c.aporte > 0 ? C2L.brl(c.aporte) + ' que colocou + ' + C2L.brl(Math.round(c.lucro * 100) / 100) + ' de lucro' : 'lucro');
+  });
+  linha('Chico', chico, '10% do valor bruto');
+  linha('Custos', contas, 'os que ninguém colocou aporte');
+  box.appendChild(novo('div', 'd', 'Previsão, até a BG pagar.'));
+  el.appendChild(box);
+});
+</script>
       </div>
       <div id="a-pagar">
         <h3>A pagar</h3>
@@ -263,39 +353,6 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
   </section>
 </div>
 
-
-</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-
-<script>
-/* Mini "dash": faz o papel do painel do Claude numa página comum. Só lê; não escreve nada em lugar nenhum. */
-window.dash=(function(){
-  const L={},C={},draws={},onD=[],cache={}; let raw=null;
-  function data(id){
-    if(raw===null) return {status:'loading',data:[]};
-    if(cache[id]) return cache[id];
-    let out;
-    try{
-      let r;
-      if(L[id]){ r=L[id].fn({answer:raw}); if(r&&!Array.isArray(r)&&r.rows) r=r.rows; }
-      else if(C[id]){ r=C[id].fn(...C[id].inputs.map(function(i){return data(i).data;})); }
-      else return {status:'missing',data:[]};
-      out={status:'ok',data:r};
-    }catch(e){ console.error(id,e); out={status:'error',data:[],message:String(e)}; }
-    return cache[id]=out;
-  }
-  function runDraw(n){ const f=draws[n]; if(!f) return; document.querySelectorAll('[data-draw="'+n+'"]').forEach(function(el){ try{ f(el); }catch(e){ console.error(n,e); } }); }
-  function runAll(){ Object.keys(draws).forEach(runDraw); onD.forEach(function(f){ try{ f(); }catch(e){ console.error(e); } }); }
-  return {
-    loader:function(id,o){L[id]=o;}, calc:function(id,o){C[id]=o;},
-    draw:function(n,f){ if(typeof f==='function') draws[n]=f; else runDraw(n); },
-    onData:function(f){ onD.push(f); },
-    data:data, params:function(){return {};}, setParams:function(){}, setLink:function(){}, resetParams:function(){},
-    colors:['#1f4c8a','#e8892b','#8c97a8','#2f63a8'],
-    _set:function(x){ raw=x; Object.keys(cache).forEach(function(k){delete cache[k];}); runAll(); }
-  };
-})();
-</script>
 <script>
   dash.loader('festas', { description: 'Lê a lista de festas do arquivo do painel.', fn: ({ answer }) => answer.festas });
   dash.loader('custos', { description: 'Lê os custos lançados (um por linha) do arquivo do painel.', fn: ({ answer }) => answer.custos });
