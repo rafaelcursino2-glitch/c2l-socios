@@ -120,6 +120,8 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
 .fc .r small.falta { color: #c62828; font-weight: 700; }
 .fc .r.t { font-weight: 600; border-bottom: none; }
 .fc .r.t b { font-weight: 600; }
+.fc .r small .ok { color: #1c7a3d; }
+.fc .r small .falta { color: #c62828; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -201,13 +203,7 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
       </div>
       <div id="a-pagar">
         <h3>A pagar</h3>
-        <div class="c2l-wrap">
-          <table data-source="a_pagar" data-row-key="descricao">
-            <thead><tr><th class="c2l-l" data-field="descricao">Conta</th><th data-field="vencimento">Vence</th><th data-field="valor">Valor</th><th data-field="status">Situação</th></tr></thead>
-            <tbody data-draw="tb-pagar"></tbody>
-          </table>
-        </div>
-        <p class="c2l-muted">Passe o mouse na conta para ver a observação.</p>
+        <div id="contas" data-draw="contas-pagar" data-source="pagar"></div>
       </div>
     </div>
   </section>
@@ -801,6 +797,58 @@ dash.draw('conta-socios', function (el) {
   linha('Custos', contas, 'os que ninguém colocou aporte');
   box.appendChild(novo('div', 'd', 'Previsão, até a BG pagar.'));
   el.appendChild(box);
+});
+</script>
+<script>
+dash.draw('contas-pagar', function (el) {
+  const P = dash.data('pagar'), F = dash.data('festas');
+  const aberto = !!el.querySelector('details[open]');
+  el.textContent = '';
+  if ([P, F].some(function (d) { return d.status !== 'ok' || !d.data; })) return;
+  const novo = function (tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+  const festaDe = function (p) { return F.data.find(function (f) { return f.festa === p.festa; }); };
+  const lista = P.data.map(function (p, i) { const f = festaDe(p); return { p: p, i: i, data: f ? f.data : '9999-99-99' }; })
+    .sort(function (a, b) { return a.data.localeCompare(b.data) || a.i - b.i; });
+  const pago = function (x) { return !!x.p.pago_em || x.p.situacao === 'Pago'; };
+  const depois = function (x) { return !pago(x) && x.p.situacao === 'Só após receber'; };
+  const falta = lista.filter(function (x) { return !pago(x) && !depois(x); });
+  const soma = function (l) { return Math.round(l.reduce(function (s, x) { return s + Number((pago(x) && x.p.valor_pago) || x.p.valor || 0); }, 0) * 100) / 100; };
+  const linha = function (box, x, estado, cls) {
+    const r = novo('div', 'r'), e = novo('span');
+    let nome = String(x.p.descricao).replace(' (' + x.p.festa + ')', '').replace(' (previsão)', '');
+    if (depois(x) && nome.indexOf('Chico 10%') === 0) nome = 'Chico, 10%';
+    e.appendChild(novo('span', '', nome));
+    const s = novo('small', '', x.p.festa + (x.data.indexOf('9999') ? ', ' + x.data.slice(8, 10) + '/' + x.data.slice(5, 7) : ''));
+    if (estado) { s.appendChild(document.createTextNode(' · ')); s.appendChild(novo('span', cls, estado)); }
+    e.appendChild(s); r.appendChild(e);
+    r.appendChild(novo('b', '', x.p.valor == null ? 'sem valor' : C2L.brl(x.p.valor))); box.appendChild(r);
+  };
+
+  const box = novo('div', 'fc');
+  if (!falta.length) box.appendChild(novo('div', 'd', 'Nada para pagar agora.'));
+  falta.forEach(function (x) { linha(box, x, 'falta pagar', 'falta'); });
+  el.appendChild(box);
+
+  const g = novo('div', 'c2l-tiles'); g.style.marginBottom = '10px';
+  [['Falta pagar', soma(falta), '#c62828'], ['Já pago', soma(lista.filter(pago)), '#1c7a3d']].forEach(function (i) {
+    const t = novo('div', 'c2l-tile'); t.appendChild(novo('span', 'c2l-muted', i[0]));
+    const v = novo('span', 'c2l-big', C2L.brl(i[1])); v.style.color = i[2]; t.appendChild(v); g.appendChild(t);
+  });
+  el.appendChild(g);
+
+  const espera = lista.filter(depois);
+  if (espera.length) {
+    const c = novo('div', 'fc'); c.appendChild(novo('div', 'h', 'Só depois de receber'));
+    espera.forEach(function (x) { linha(c, x); });
+    el.appendChild(c);
+  }
+  const feitas = lista.filter(pago);
+  if (feitas.length) {
+    const d = novo('details', 'fc'); d.open = aberto;
+    d.appendChild(novo('summary', '', 'Contas já pagas (toque para ver)'));
+    feitas.forEach(function (x) { linha(d, x, 'pago', 'ok'); });
+    el.appendChild(d);
+  }
 });
 </script>
 
