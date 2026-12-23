@@ -122,6 +122,7 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
 .fc .r.t b { font-weight: 600; }
 .fc .r small .ok { color: #1c7a3d; }
 .fc .r small .falta { color: #c62828; font-weight: 700; }
+.fc .r small .tg { display: inline-block; padding: 1px 8px; margin: 2px 6px 0 0; border-radius: 8px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -818,8 +819,13 @@ dash.draw('contas-pagar', function (el) {
     let nome = String(x.p.descricao).replace(' (' + x.p.festa + ')', '').replace(' (previsão)', '');
     if (depois(x) && nome.indexOf('Chico 10%') === 0) nome = 'Chico, 10%';
     e.appendChild(novo('span', '', nome));
-    const s = novo('small', '', x.p.festa + (x.data.indexOf('9999') ? ', ' + x.data.slice(8, 10) + '/' + x.data.slice(5, 7) : ''));
-    if (estado) { s.appendChild(document.createTextNode(' · ')); s.appendChild(novo('span', cls, estado)); }
+    const s = novo('small');
+    const tg = novo('span', 'tg', x.p.festa + (x.data.indexOf('9999') ? ', ' + x.data.slice(8, 10) + '/' + x.data.slice(5, 7) : ''));
+    const cores = [['#FAEEDA', '#633806'], ['#E6F1FB', '#0C447C'], ['#E1F5EE', '#085041'], ['#FBEAF0', '#72243E'], ['#EEEDFE', '#3C3489']];
+    const n = F.data.findIndex(function (f) { return f.festa === x.p.festa; });
+    const cor = n < 0 ? ['#EFEFEF', '#444444'] : cores[n % cores.length];
+    tg.style.background = cor[0]; tg.style.color = cor[1]; s.appendChild(tg);
+    if (estado) s.appendChild(novo('span', cls, estado));
     e.appendChild(s); r.appendChild(e);
     r.appendChild(novo('b', '', x.p.valor == null ? 'sem valor' : C2L.brl(x.p.valor))); box.appendChild(r);
   };
