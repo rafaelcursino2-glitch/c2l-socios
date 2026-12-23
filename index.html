@@ -108,6 +108,17 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
   .c2l-logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--cds-gap-sm); }
   .c2l-logo-card { display: flex; align-items: center; gap: 10px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 8px; background: var(--color-panel); }
   .c2l-logo-card img { width: 120px; height: 120px; border-radius: 10px; background: #fff; border: 1px solid var(--color-border-line); object-fit: contain; cursor: zoom-in; flex: none; }
+
+.fc { border: 1px solid #d9dee7; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; max-width: 520px; }
+.fc summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; color: #1f4c8a; }
+.fc .d { font-size: .8rem; color: #5b6470; }
+.fc .h { font-size: .8rem; color: #5b6470; margin: 14px 0 2px; }
+.fc .r { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #edf0f4; }
+.fc .r b { font-weight: 500; white-space: nowrap; }
+.fc .r small { display: block; font-size: .72rem; color: #5b6470; }
+.fc .r small.ok { color: #1c7a3d; }
+.fc .r.t { font-weight: 600; border-bottom: none; }
+.fc .r.t b { font-weight: 600; }
 </style>
 </head>
 <body>
@@ -145,6 +156,7 @@ body { margin: 0; padding: 12px; background: #ffffff; font-family: system-ui, -a
   </nav>
 
   <section class="c2l-section" id="por-festa" role="tabpanel">
+    <div id="cartoes" data-draw="cartoes-festa" data-source="por_festa"></div>
     <div class="c2l-bar"><p class="c2l-muted">Receita de cada festa contra os custos lançados nela. Material e madeira ficam só no total.</p>
       <div class="c2l-seg" role="group" aria-label="Formato"><button data-vista="grafico" aria-pressed="true">Gráfico</button><button data-vista="tabela" aria-pressed="false">Tabela</button></div></div>
     <div class="c2l-section" id="vista-grafico">
@@ -690,6 +702,49 @@ window.dash=(function(){
     });
   });
 </script>
+<script>
+dash.draw('cartoes-festa', function (el) {
+  const F = dash.data('festas').data, C = dash.data('custos').data;
+  if (!F.length) return;
+  const hoje = new Date().toISOString().slice(0, 10);
+  const ordem = F.slice().sort(function (a, b) {
+    const fa = a.data >= hoje, fb = b.data >= hoje;
+    if (fa !== fb) return fa ? -1 : 1;
+    return fa ? a.data.localeCompare(b.data) : b.data.localeCompare(a.data);
+  });
+  const novo = function (tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+  const abertos = Array.from(el.querySelectorAll('details[open]')).map(function (d) { return d.dataset.festa; });
+  const primeira = !el.childElementCount;
+  el.textContent = '';
+  ordem.forEach(function (f, i) {
+    const box = novo('details', 'fc'); box.dataset.festa = f.festa;
+    box.open = primeira ? i === 0 : abertos.indexOf(f.festa) >= 0;
+    box.appendChild(novo('summary', '', f.festa));
+    box.appendChild(novo('div', 'd', f.data.slice(8, 10) + '/' + f.data.slice(5, 7) + ' · previsão, até a BG pagar'));
+    const linha = function (nome, valor, nota, cls) {
+      const r = novo('div', 'r' + (cls ? ' ' + cls : '')), e = novo('span', '', nome);
+      if (nota) e.appendChild(novo('small', nota === 'pago' ? 'ok' : '', nota));
+      r.appendChild(e); r.appendChild(novo('b', '', C2L.brl(valor))); box.appendChild(r);
+    };
+    linha('Recebe da BG', f.valor_liquido, '', 't');
+    box.appendChild(novo('div', 'h', 'Custos'));
+    let total = 0;
+    C.filter(function (c) { return c.festa === f.festa; }).forEach(function (c) {
+      const v = Number(c.valor); total += v;
+      const nome = c.descricao.indexOf('Chico 10%') === 0 ? 'Chico, 10% do valor bruto' : c.descricao;
+      const nota = (c.situacao === 'Pago' || c.pago_em) ? 'pago' : c.situacao === 'Só após receber' ? 'só depois de receber' : c.situacao === 'Orçado (a pagar)' ? 'falta pagar' : 'lançado';
+      linha(nome, v, nota);
+    });
+    linha('Total de custos', total, '', 't');
+    box.appendChild(novo('div', 'h', 'Lucro'));
+    const lucro = f.valor_liquido - total;
+    linha('Lucro previsto', lucro, '', 't');
+    ['Rafael', 'Luciano', 'Lucas'].forEach(function (s) { linha(s, lucro / 3); });
+    el.appendChild(box);
+  });
+});
+</script>
+
 <script>
 (function(){
   function b64(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); const bin=atob(s); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
