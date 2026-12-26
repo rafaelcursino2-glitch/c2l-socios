@@ -367,7 +367,7 @@ window.dash=(function(){
         const recebido = R.filter((r) => r.festa === f.festa).reduce((s, r) => s + Number(r.valor), 0);
         const ref = f.vencimento || f.data;
         return { festa: f.festa, valor: f.valor_liquido, recebido, saldo: Math.round((f.valor_liquido - recebido) * 100) / 100, dias: ref ? Math.round((hoje - Date.parse(ref)) / 864e5) : null };
-      }).filter((l) => Math.abs(l.saldo) > 0.005).sort((a, b) => b.saldo - a.saldo);
+      }).sort((a, b) => b.saldo - a.saldo);
       const semFesta = R.filter((r) => r.festa === 'Sem festa').reduce((s, r) => s + Number(r.valor), 0);
       if (semFesta) linhas.push({ festa: 'Recebido sem festa ligada', valor: null, recebido: semFesta, saldo: -semFesta, dias: null });
       return linhas;
